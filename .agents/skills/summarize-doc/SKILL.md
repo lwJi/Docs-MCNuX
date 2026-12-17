@@ -1,11 +1,13 @@
 ---
 name: summarize-doc
-description: Turn a finished MCNuX discussion into Docs-MCNuX docs. Decides the doc split, drafts each doc in the template for review, and after approval writes the docs, the README lines, the references and the Known list, then runs the lint script. Use whenever the user says they are ready to summarize, record, write up or capture a discussion in this repo, approves drafts for writing, or invokes /summarize-doc, even if they do not name the skill.
+description: Draft Docs-MCNuX notes when the user is ready to summarize, record, write up or capture an MCNuX discussion. Resume when the user approves the drafts. Only then write the docs, update the index, references and background lists, and run the linter.
 ---
 
 # Summarize a discussion into docs
 
-This skill is the procedure. The rules that define a good doc live in the repo `CLAUDE.md`: content rules, style, layout and assumed background. Follow them, and do not restate or override them here. If a rule and this skill disagree, `CLAUDE.md` wins.
+Read the repo's `AGENTS.md` for content rules, style, layout and assumed background. Its rules take precedence over this procedure.
+
+Run commands from the repo root. Resolve `assets/` and `scripts/` relative to this skill's directory, `.agents/skills/summarize-doc/`.
 
 The work has two phases with an approval gate between them. Phase 1 writes nothing to the repo.
 
@@ -33,10 +35,10 @@ The work has two phases with an approval gate between them. Phase 1 writes nothi
 
 5. **Fix the terms.** Wording drifts during a discussion, for example "error bar", "sigma" and "standard error" for one quantity. Choose one term per concept before drafting, and prefer the term that conventions or the specs already use.
 
-6. **Draft and lint.** Copy `assets/doc-template.md` for each doc and write the draft into the session scratchpad as `<area>/<slug>.md`. Lint the drafts and fix them until no errors remain:
+6. **Draft and lint.** Create a temporary directory outside the repo with `draft_dir=$(mktemp -d)`. Keep its path for the write phase. Copy `assets/doc-template.md` to `$draft_dir/<area>/<slug>.md` for each draft. Write the drafts there and lint them together so links between drafts resolve. Fix all errors before review.
 
    ```bash
-   python3 .claude/skills/summarize-doc/scripts/lint_docs.py --draft <scratchpad>/<area>/<slug>.md
+   python3 .agents/skills/summarize-doc/scripts/lint_docs.py --draft "$draft_dir"/*/*.md
    ```
 
    Then read each draft once for what the script cannot judge: active voice, noun clusters of three words or fewer, a unit on every dimensional number, no code-side names, and no narrative of the discussion.
@@ -57,11 +59,11 @@ Start this phase only after the user approves the drafts. If this skill's text i
 2. Write each doc to `<area>/<slug>.md`. Create the area folder if this is its first doc.
 3. Update `README.md`: add the area heading if it is new, and one line per doc with its link and its one-sentence takeaway.
 4. Register each new paper in `references.md`.
-5. Update the Known and Gaps lists in `CLAUDE.md`. Move a topic to Known only when the discussion showed the user now holds it; a broad gap stays listed.
+5. Update the Known and Gaps lists in `AGENTS.md`. Move a topic to Known only when the discussion showed the user now holds it. Keep broader gaps listed.
 6. Lint the repo, without `--draft`, and fix every error:
 
    ```bash
-   python3 .claude/skills/summarize-doc/scripts/lint_docs.py
+   python3 .agents/skills/summarize-doc/scripts/lint_docs.py
    ```
 
 7. Report the files written, the lint result including warnings, and what is unchecked, such as the rendering in Obsidian. Do not commit unless the user asks.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Lint Docs-MCNuX docs against the mechanical rules of CLAUDE.md.
+"""Lint Docs-MCNuX docs against the mechanical rules of AGENTS.md.
 
 Usage, from the repo root:
-  python3 .claude/skills/summarize-doc/scripts/lint_docs.py            # every doc in the repo
-  python3 .claude/skills/summarize-doc/scripts/lint_docs.py a/b.md     # selected docs
+  python3 .agents/skills/summarize-doc/scripts/lint_docs.py            # every doc in the repo
+  python3 .agents/skills/summarize-doc/scripts/lint_docs.py a/b.md     # selected docs
   python3 .../lint_docs.py --draft <dir>/<area>/<slug>.md ...          # drafts outside the repo
 
 Errors are rule violations and give exit status 1. Warnings need a human look.
@@ -14,6 +14,7 @@ Not checked, because a script cannot judge them: active voice, noun clusters,
 units on every number, one term per concept, and narrative of the discussion.
 """
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -22,7 +23,6 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[1]
 ROOT = Path(__file__).resolve().parents[4]
 TEMPLATE = SKILL / "assets" / "doc-template.md"
-SKIP_DIRS = {".git", ".obsidian", ".claude"}
 MAX_WORDS = 25
 MAX_SENTENCES = 6
 SUMMARY_SENTENCES = (2, 4)
@@ -132,10 +132,9 @@ def mcnux_default_branch(repo):
 
 def repo_docs():
     docs = []
-    for p in ROOT.rglob("*.md"):
-        rel = p.relative_to(ROOT)
-        if not SKIP_DIRS.intersection(rel.parts):
-            docs.append(p)
+    for folder, dirs, files in os.walk(ROOT):
+        dirs[:] = [name for name in dirs if not name.startswith(".")]
+        docs.extend(Path(folder) / name for name in files if name.endswith(".md"))
     return docs
 
 
