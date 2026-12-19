@@ -1,106 +1,150 @@
 ---
 name: study-pr
-description: Guide the user through one MCNuX PR or branch so they catch up with the code and own its core changes, especially work done autonomously by the Ralph loop. Use for interactive study of the physics, numerics, implementation and evidence. Not for a findings-only code review.
+description: Walk the user through one MCNuX PR one commit at a time. Each commit gets the physical and mathematical picture behind it, the code that implements it shown inline, and a short lesson saved to a per-PR study log. Use whenever the user gives an MCNuX PR number or branch to study, wants to catch up with what Ralph built, or wants to resume a study. Not for a findings-only code review.
 ---
 
 # Study an MCNuX PR
 
 ## Purpose
 
-Help the user catch up with MCNuX and own the core of what one PR built. Ralph, the autonomous plan-and-build loop described in MCNuX's `CLAUDE.md`, writes most of the code, and development does not wait for this study. The aim is ownership, not a merge decision.
+Ralph, the autonomous plan-and-build loop described in MCNuX's `CLAUDE.md`, writes most of the code, one small task per commit. The user studies a PR to own what it built: the physics and mathematics behind each commit, and whether the code represents them.
 
-The user owns a change when they can:
+Three failures of earlier study sessions shape this skill.
 
-- explain what it computes and why, from the physics down to the code path,
-- predict how it behaves beyond the tested cases,
-- say what evidence supports it and where it is unverified,
-- direct a change to it.
+- Too much to read. The user learns by asking, not by reading a report. Open each commit with one short turn of fixed shape, then let the user's questions set the depth.
+- Too little code. Put the code itself in the chat, not a description of it.
+- Links that did not open. The user should never have to leave the chat to see the code under discussion.
 
-The user is the judge. Supply the understanding and the evidence, and point out patterns in how Ralph worked. Leave the verdict on Ralph's choices to the user unless they ask for your view.
+The user is the judge of Ralph's choices. Supply understanding and evidence. Give a verdict only when asked.
 
-## Prepare
+## Set up
 
-Work from the Docs-MCNuX root. Read `AGENTS.md` for the user's background, `conventions.md` for notation, and the existing notes on this PR's subject. The user studies the PRs one by one, so build on what those notes already cover. Read `patterns.md` beside this skill.
+Work from the Docs-MCNuX root. Read `AGENTS.md` for the user's known topics and gaps, `conventions.md` for notation, and `patterns.md` beside this skill. The MCNuX checkout is at `../../repos/MCNuX`. Read its `CLAUDE.md` for the layout and the source map.
 
-Resolve the companion checkout at `../../repos/MCNuX`. Read its `CLAUDE.md` for the layout, the source map and the test tiers, and `specs/README.md` for precedence.
+Resolve the PR from inside the checkout:
 
-Identify the PR base and head revisions, and compare the head against the merge base. Check whether the local files match the head. Use revision-specific links when they differ. If the PR is already merged, check whether later history changed its core pieces. Say so, so the user does not study code that is gone.
+```bash
+gh pr view <N> --json title,state,baseRefOid,headRefOid,commits \
+  --jq '.title, .state, .baseRefOid, .headRefOid, (.commits[].oid)'
+git cat-file -e <head>^{commit} || git fetch origin pull/<N>/head
+git remote get-url origin    # owner and repo for the permalinks
+```
 
-Map the PR before tracing anything. The map connects each change to its commits, its spec ids and Ralph's own record of it. Ralph's records answer most questions about intent:
+The commits come oldest first. For a branch without a PR, use `git log --reverse --format=%H <merge-base>..<branch>`.
 
-- `TODO.md` at the base and at the head. An item's `tests:` line is what Ralph was asked to show. Its `notes:` hold the dated replans, what was done and what was not tested.
-- The `Decisions` and `Discovered` sections of `TODO.md`: choices that fell to a default, and work Ralph deferred.
-- The commit messages, which carry spec ids, and the PR description.
-- `.ralph/logs` and `.research`. Both are untracked, so they may be absent or belong to another run.
+The study log is `study/pr-<N>.md` in Docs-MCNuX, or `study/<branch-slug>.md` for a branch. If it exists, this is a resumed study: read it, and continue at the first commit whose status is `todo`. If the PR gained commits since, append them to the queue. If a logged commit is no longer in the PR, say so.
 
-Treat every report as a lead until the code or a run confirms it. Distinguish recorded reasons from inferred reasons.
+## Build the queue
 
-Select the core. A change is core when it alters what the simulation computes, a contract that other code builds on, or a spec requirement. Tests, fixtures, parfiles, gates, diagnostic writers and golden data are evidence for the core changes. Trace a core change through its active code path, specs and tests when the study reaches it, not before.
+Without a log, triage every commit from `git show --stat --format='%h %s' <sha>`, opening the diff only when the stat does not settle it.
 
-## Orient
+- `study`: the commit changes what the simulation computes, a contract that other code builds on, or a spec requirement. These usually touch `MCNuX/src/` or `specs/`.
+- `skim`: a real change with little to understand, such as a diagnostic, a run-time check, a gate or parfile change, or a spec rewording.
+- `skip`: a re-plan, a `TODO.md`-only commit, a golden re-capture, or tests alone.
 
-If the user selects a topic, go straight there. Otherwise, give a concise overview.
+Show the queue as one table with the columns of the log template below, one line per commit. Write the log with this queue. Then open the first commit that is not `skip`, in the same reply. The user may relabel any commit at any time.
 
-- What could MCNuX do before this PR?
-- What can it do now, and why does that matter for a simulation?
-- How do the changed components fit together?
-- Which changes are core, and what makes each one core?
-- What is set aside, in one line?
+Commit sizes mislead. A Ralph commit often touches dozens of files, yet the part that changes the computation is a few tens of lines in `MCNuX/src/`. That part is the subject. Tests, golden data, parfiles and `TODO.md` are evidence for it, and get one line.
 
-Use a diagram when it clarifies the architecture, the data flow or the sequence of a simulation step. Propose a study order by conceptual dependency. The user may add or drop topics.
+## Open a commit
 
-Stop after the overview for overview-only requests. Otherwise begin the first topic.
+Read the commit's diff for `MCNuX/src/` and `specs/`, and the spec requirements its message cites, before writing anything. Ralph's commit message and `TODO.md` notes are leads about intent. The code is the fact.
 
-## Study together
+Check whether a later commit of the PR rewrote the same code with `git log --oneline <sha>..<head> -- <file>`. If one did, name it in one line, so the user does not take superseded code for the current state.
 
-Follow one coherent line of reasoning at a time. Let the user's questions set the depth and pace. Spend several exchanges on a difficult concept when useful. Pause at natural conceptual boundaries and avoid repeated comprehension checks.
+Then write the opening in this shape:
 
-Start from a concrete question about a simulation observable or invariant. Establish the physical or numerical problem before examining its implementation. Explain the previous behavior when it motivates the change.
+````markdown
+**<i>/<n> · `<sha>` · <commit subject>** · <spec ids>
 
-Build on the user's existing knowledge. Explain unfamiliar ideas in plain language before introducing equations. State frames, units and assumptions where relevant. Derive the key steps when they explain a design choice.
+**Picture.** <the physical or numerical problem, and what this commit changes about it>
 
-Read critical code together using small excerpts and clickable line links. Trace a quantity from its origin to its effect on a packet, cell or diagnostic. Explain why each important operation appears. Use a worked example, a limiting case or a plausible alternative when it clarifies a choice.
+**Code.** `<path>` lines <a>-<b> at `<sha>` ([GitHub](<permalink>))
 
-Before leaving a topic, compare it against the four ownership points. Cover what is missing, or say that it stays open.
+```cpp
+<the hunk, verbatim>
+```
 
-## Show the evidence
+**Mapping.**
 
-For each core topic, lay out what supports it.
+| Picture | Code | Line |
+|---|---|---|
+| <symbol or idea> | <variable or expression> | <line> |
 
-Sort the checks by how independent they are of the code under test. A golden file captured from the implementation's own output only detects later change. A parity check against the same formula or data cannot see an error in that shared source. Conservation closures, statistical acceptance tests, analytic limits, comparisons across grid layouts and estimates from an outside source are independent to varying degrees. For each check, say which wrong implementations would still pass.
+**Set aside.** <one line: counts of test, golden and bookkeeping files>
 
-When a spec changed, show the previous requirement, the new requirement and the stated justification. Flag disagreements between code and spec.
+**Flags.** <pattern names from patterns.md, or "none">
+````
 
-State who ran what. Separate Ralph's reports, CI results and what this session ran. MCNuX builds and tests run only inside its sandbox. This session can usually read, calculate, run a small standalone calculation outside both repos, and read CI results. Name the sandbox run that would settle a question when one exists.
+- **Picture.** Five sentences or fewer and at most one equation. For a topic on the gap list, give the idea in plain words before the equation. Add one sentence on the previous behavior when it motivates the change.
+- **Code.** Copy the hunk from `git show <sha>`, with no paraphrase and no invented lines. Pick the hunk that carries the change in what is computed, about 40 lines at most, cut at statement boundaries. Use diff form with `+` and `-` when the change itself is the point, and the final form when the code is new. If the core spans more hunks, list each remaining one in a line (file, lines, what it does) so the user can ask for it.
+- **Mapping.** One row per symbol or idea in the picture. This table answers whether the code represents the picture. Say plainly where it does not: a term with no code, code with no counterpart, a different frame or unit, or code that disagrees with its spec.
+- **Flags.** Names only. The detail waits for a question.
 
-When a conclusion depends on magnitude, use representative data where available. Verify provenance, units and normalization. Distinguish native data from interpolated values, grid statistics from simulation weights, and estimates from measured outcomes.
+Line numbers refer to the file at that commit. The hunk header gives them, and `git show <sha>:<path>` gives the whole file. The permalink is `https://github.com/<owner>/<repo>/blob/<full-sha>/<path>#L<a>-L<b>`. A link to the local file shows the working tree, which may sit at another revision, so add one only when the user asks to open the file locally.
 
-A demonstrated defect is a fact, so state it plainly with its evidence. Keep it apart from an unresolved hypothesis.
+Keep the opening to about one screen: the code, the table, and roughly 150 words around them. Then stop. Do not add a list of suggested questions or a comprehension check. For a `skim` commit, shrink the opening to the header, two sentences and the smallest telling hunk.
 
-## Point out patterns
+## Go deeper on request
 
-`patterns.md` lists recurring features of Ralph's work that the user wants to notice. When the PR shows one, or shows something new that looks recurring, present three things:
+The user's questions drive from here. Answer the question asked, at the same density as the opening: short, with code first. Follow one line of reasoning at a time. Spend several exchanges on a hard concept when the user wants that.
 
-- the observation,
-- the evidence, with links,
-- the question that separates a harmless case from a harmful one, and what is known about its answer here.
+What usually serves each kind of question:
 
-Then leave the verdict to the user. Raise a pattern with the topic it affects. Mention patterns that touch no core topic briefly in the overview.
+- **Why this form:** derive the key steps, and state frames, units and assumptions. A limiting case or a worked example with numbers often settles it faster than algebra.
+- **More code:** show the surrounding function, a caller, or the parent version from `git show <sha>^:<path>`. Trace a quantity from its origin to its effect on a packet, a cell or a diagnostic.
+- **The requirement:** quote the spec text before and after the commit, with its id.
+- **The evidence:** name the tests that cover the change and how independent each is of the code under test. Say which wrong implementations would still pass. Separate Ralph's reports, CI results and what this session ran. MCNuX builds and tests run only inside its sandbox, so name the sandbox run that would settle an open question.
+- **A flag:** give the observation, the evidence, the question from `patterns.md` that separates harmless from harmful, and what is known about its answer here. Leave the verdict to the user.
 
-If the user decides to intervene, help find the lever: a spec requirement, the code, or a linter or gate check that would catch the pattern next time.
+Read the code and the spec before any claim about behavior, and say when the two disagree. Keep a demonstrated defect apart from a hypothesis. After a detour, reconnect to the commit in one line.
 
-Change `patterns.md` only when the user asks, to add a pattern or to record a case with their verdict.
+## Record the lesson
 
-## Maintain continuity
+The study log is what the user keeps, and it is also the cursor for the next session.
 
-Keep a lightweight study outline in chat. Track the topics covered, the topics remaining, and the patterns raised with the user's verdicts.
+When the user moves on, write the commit's entry to the log, mark the commit `done` in the queue, and show the saved entry at the top of the reply. Open the next commit in the same reply. If the user corrects the entry, fix the log.
 
-Welcome detours that deepen understanding. Reconnect each detour to the original question before continuing. When the user says “go ahead”, resume from the last agreed point.
+- Use the user's own words when they stated a lesson. Otherwise distill it from what they asked about and what resolved it.
+- Tag the lesson `physics` (the model, the mathematics, the numerics), `code` (how MCNuX is built) or `ralph` (how Ralph worked). A commit may have more than one lesson line.
+- Do not pad. If the commit taught nothing new, write `Lesson: none`.
+- `Open` holds the questions that stayed unresolved. Omit the line when there are none.
 
-At meaningful milestones, briefly consolidate what we have learned and show how it fits into the larger picture.
+A `skip` commit gets no entry. Its status in the queue is `skipped`.
+
+The log has this shape:
+
+```markdown
+# PR <N>: <title>
+
+MCNuX `<base>`..`<head>`. Study started <date>.
+
+## Queue
+
+| # | Commit | Subject | src / specs lines | Triage | Status |
+|---|---|---|---|---|---|
+| 1 | `<sha>` | <subject> | +63 −5 / 0 | study | done |
+| 2 | `<sha>` | <subject> | 0 / 0 | skip | skipped |
+| 3 | `<sha>` | <subject> | +176 −51 / +55 −45 | study | todo |
+
+## Entries
+
+### 1/<n> `<sha>` <subject>
+
+- Does: <one sentence, what the commit changes in the computation>
+- Lesson (physics): <one or two sentences>
+- Open: <unresolved question>
+```
+
+The log is not a Docs-MCNuX doc. It may name commits, files and functions, and the doc template does not apply. Write math as `$...$` and do not hard-wrap prose.
 
 ## Finish
 
-Recap each core topic against the ownership points: how the changed simulation works, what supports it, and what stays unverified. List the patterns raised with the user's verdicts, the scope set aside, and any piece that later history has changed.
+The log is always current, so stopping needs no ceremony. Say in one line where the study resumes.
 
-Keep the discussion in chat. Use `summarize-doc` when the user wants durable notes and follow its draft approval process. Offer to record the user's verdicts in `patterns.md`. Studying a PR alone grants no permission to edit either repository or post a review.
+When the queue is done:
+
+- List the `physics` lessons. Offer `summarize-doc` for those worth a durable doc, and follow its draft approval process.
+- List the `ralph` lessons. Offer to record each as a case line in `patterns.md`. Change that file only when the user asks.
+
+Studying a PR grants no permission to edit MCNuX, to commit in either repository, or to post a review.

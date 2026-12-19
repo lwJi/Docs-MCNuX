@@ -4,6 +4,8 @@ Notes on the math and physics of MCNuX, a Monte Carlo neutrino transport code. E
 
 Start with [[conventions]] for notation and units. Papers are listed in [[references]].
 
+The `study/` folder holds commit-by-commit study logs, one per MCNuX PR. They are working notes, not docs.
+
 ## Areas
 
 | Area | Covers |

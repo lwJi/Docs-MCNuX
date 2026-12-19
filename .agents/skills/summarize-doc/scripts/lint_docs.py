@@ -23,6 +23,7 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[1]
 ROOT = Path(__file__).resolve().parents[4]
 TEMPLATE = SKILL / "assets" / "doc-template.md"
+NOT_DOCS = {"study"}  # top-level folders that hold no docs: study-pr's per-PR logs
 MAX_WORDS = 25
 MAX_SENTENCES = 6
 SUMMARY_SENTENCES = (2, 4)
@@ -134,6 +135,8 @@ def repo_docs():
     docs = []
     for folder, dirs, files in os.walk(ROOT):
         dirs[:] = [name for name in dirs if not name.startswith(".")]
+        if Path(folder) == ROOT:
+            dirs[:] = [name for name in dirs if name not in NOT_DOCS]
         docs.extend(Path(folder) / name for name in files if name.endswith(".md"))
     return docs
 
