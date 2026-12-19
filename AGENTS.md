@@ -46,3 +46,12 @@ Skip background on what is known; spend the words on the gaps. Update both lists
 - File names are kebab-case concept slugs, unique across the repo, with no number prefixes.
 - Every new doc gets one line in [[README]]: its link and its one-sentence takeaway.
 - Every doc follows the template in `.agents/skills/summarize-doc/assets/doc-template.md`, the only copy.
+
+## Study logs
+
+`study/` holds one log per MCNuX PR, written by the `study-pr` skill in `.agents/skills/study-pr/SKILL.md`. A study log is not a doc.
+
+- The content, style and layout rules above do not apply to it, and the lint script skips it.
+- It may name commits, files and functions.
+- The skill appends an entry when the user moves to the next commit, with no draft review. The user corrects an entry afterwards.
+- A lesson becomes a doc only through `summarize-doc`.

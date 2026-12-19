@@ -2,7 +2,7 @@
 
 Recurring features of how Ralph plans, builds and verifies. Each one is an observation, not a fault. It can be harmless or harmful, and the question under it separates the two. The user gives the verdict in each case.
 
-Change this file only when the user asks. Add a pattern when the user names one. Record a case as one line under its pattern: the PR, what was seen, and the user's verdict.
+Change this file only when the user asks. Add a pattern when the user names one. Record a case as one line under its pattern: the PR and commit, what was seen, and the user's verdict.
 
 ## Spec and code change together
 
